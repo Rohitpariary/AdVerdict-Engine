@@ -1,0 +1,37 @@
+name: AdVerdict Engine CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r code/requirements.txt
+
+      - name: Run unit & ground-truth benchmark tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify sample pipeline & independent evaluator CLI
+        run: |
+          python code/main.py --requests sample_marketing_requests.csv --output /tmp/sample_pred.csv --no-llm --skip-eval
+          python code/evaluation/main.py --requests marketing_requests.csv --predictions output.csv --report /tmp/eval_check.md
